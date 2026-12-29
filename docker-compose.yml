@@ -82,6 +82,7 @@ services:
       - ./conf/moodle-config.php:/var/www/html/config.php:ro
       - ./conf/local.ini:/usr/local/etc/php/php.ini:ro
       - ./conf/plugin.conf:/usr/local/etc/moodle/plugin.conf:ro
+      - ./log/cron:/var/log/cron:rw
       - /volume1/docker/moodle-plugins:/var/www/moodle-plugins:ro
     networks:
       - moodle_docker_default
