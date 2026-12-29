@@ -1,0 +1,136 @@
+services:
+  moodle_docker-db:
+    image: mariadb:11.4
+    container_name: moodle_docker-db
+    env_file:
+      - .env
+    environment:
+      - MARIADB_ROOT_PASSWORD=${MARIADB_ROOT_PASSWORD}
+      - MARIADB_USER=${MARIADB_USER}
+      - MARIADB_PASSWORD=${MARIADB_PASSWORD}
+      - MARIADB_DATABASE=${MARIADB_DATABASE:-moodle}
+      - MARIADB_CHARACTER_SET=utf8mb4
+      - MARIADB_COLLATE=utf8mb4_unicode_ci
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --skip-character-set-client-handshake
+    volumes:
+      - ./dbdata:/var/lib/mysql
+    networks:
+      - moodle_docker_default
+
+  moodle_docker-adminer:
+    image: adminer
+    container_name: adminer
+    restart: always
+    depends_on:
+      moodle_docker-db:
+        condition: service_started
+    ports:
+      - "7777:8080"
+    networks:
+      - moodle_docker_default
+
+  moodle_docker-app:
+    build:
+      context: PHP/
+      dockerfile: PHP.Dockerfile
+    restart: always
+    container_name: moodle_docker-app
+    env_file:
+      - .env
+    volumes:
+      - ${MOODLE_SRC_PATH}:/var/www/html
+      - ./moodledata:/var/www/moodledata:rw
+      - ./conf/moodle-config.php:/var/www/html/config.php:ro
+      - ./conf/local.ini:/usr/local/etc/php/php.ini:ro
+      - ./conf/plugin.conf:/usr/local/etc/moodle/plugin.conf:ro
+      - /volume1/docker/moodle-plugins:/var/www/moodle-plugins:ro
+    networks:
+      - moodle_docker_default
+    depends_on:
+      - moodle_docker-db
+
+  moodle_docker-web:
+    image: nginx
+    restart: always
+    container_name: moodle_docker-web
+    ports:
+      - "70:80"
+      - "8088:8088"
+    volumes:
+      - ${MOODLE_SRC_PATH}:/var/www/html:ro
+      - ./conf/nginx.conf:/etc/nginx/nginx.conf:ro
+    networks:
+      - moodle_docker_default
+    depends_on:
+      - moodle_docker-app
+
+  moodle_docker-cron:
+    container_name: moodle_docker-cron
+    build:
+      context: cron/
+      dockerfile: cron.Dockerfile
+    restart: always
+    env_file:
+      - .env
+    volumes:
+      - ${MOODLE_SRC_PATH}:/var/www/html
+      - ./moodledata:/var/www/moodledata:rw
+      - ./conf/moodle-config.php:/var/www/html/config.php:ro
+      - ./conf/local.ini:/usr/local/etc/php/php.ini:ro
+      - ./conf/plugin.conf:/usr/local/etc/moodle/plugin.conf:ro
+      - /volume1/docker/moodle-plugins:/var/www/moodle-plugins:ro
+    networks:
+      - moodle_docker_default
+    depends_on:
+      - moodle_docker-db
+      - moodle_docker-app
+
+  moodle_docker-db-backup:
+    image: mariadb:11.4
+    container_name: moodle_docker-db-backup
+    restart: unless-stopped
+    depends_on:
+      - moodle_docker-db
+    env_file:
+      - .env
+    environment:
+      MYSQL_HOST: moodle_docker-db
+      MYSQL_DATABASE: ${MARIADB_DATABASE:-moodle}
+      MYSQL_USER: ${MARIADB_USER}
+      MYSQL_PASSWORD: ${MARIADB_PASSWORD}
+      BACKUP_INTERVAL_SEC: ${BACKUP_INTERVAL_SEC:-86400}
+      BACKUP_KEEP_DAILY: ${BACKUP_KEEP_DAILY:-7}
+      BACKUP_KEEP_WEEKLY: ${BACKUP_KEEP_WEEKLY:-4}
+      BACKUP_KEEP_MONTHLY: ${BACKUP_KEEP_MONTHLY:-12}
+      BACKUP_KEEP_YEARLY: ${BACKUP_KEEP_YEARLY:-5}
+    volumes:
+      - ./backups/db:/backups:rw
+      - ./conf/db-backup.sh:/usr/local/bin/db-backup.sh:ro
+    entrypoint: ["/bin/sh", "/usr/local/bin/db-backup.sh"]
+
+  moodle_docker-data-backup:
+    image: alpine:3.20
+    container_name: moodle_docker-data-backup
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      MOODLEDATA_SRC: /moodledata
+      DATA_BACKUP_INTERVAL_SEC: ${DATA_BACKUP_INTERVAL_SEC:-86400}
+      DATA_BACKUP_KEEP_DAILY: ${DATA_BACKUP_KEEP_DAILY:-7}
+      DATA_BACKUP_KEEP_WEEKLY: ${DATA_BACKUP_KEEP_WEEKLY:-4}
+      DATA_BACKUP_KEEP_MONTHLY: ${DATA_BACKUP_KEEP_MONTHLY:-12}
+      DATA_BACKUP_KEEP_YEARLY: ${DATA_BACKUP_KEEP_YEARLY:-5}
+    volumes:
+      - ./moodledata:/moodledata:ro
+      - ./backups/moodledata:/backups:rw
+      - ./conf/data-backup.sh:/usr/local/bin/data-backup.sh:ro
+    entrypoint: ["/bin/sh", "/usr/local/bin/data-backup.sh"]
+
+networks:
+  moodle_docker_default:
+    external: false

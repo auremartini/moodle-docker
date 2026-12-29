@@ -1,0 +1,28 @@
+# Segreti e ambienti locali
+.env
+.env.*
+!.env.example
+
+# Dati persistenti, binari e backup
+dbdata/*
+!dbdata/.gitkeep
+moodledata/*
+!moodledata/.gitkeep
+backups/*
+!backups/.gitkeep
+!backups/db/
+!backups/moodledata/
+backups/db/*
+!backups/db/.gitkeep
+backups/moodledata/*
+!backups/moodledata/.gitkeep
+
+# File di sistema / Synology NAS
+@eaDir/
+Thumbs.db
+.DS_Store
+
+# Log e file temporanei
+*.log
+*.tmp
+*.swp
