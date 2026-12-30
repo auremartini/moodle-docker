@@ -22,4 +22,6 @@ RUN sed -i 's/\r$//' /etc/cron.d/moodle-cron /usr/local/bin/moodle-cron-run.sh \
     && touch /var/log/cron/cron.log \
     && chown -R www-data:www-data /var/log/cron
 
-CMD ["sh", "-c", "cron && tail -F /var/log/cron/cron.log"]
+COPY entrypoint-cron.sh /usr/local/bin/entrypoint-cron.sh
+RUN chmod 0755 /usr/local/bin/entrypoint-cron.sh
+CMD ["/usr/local/bin/entrypoint-cron.sh"]
