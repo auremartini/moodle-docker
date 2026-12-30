@@ -1,2 +1,2 @@
 * * * * * www-data /usr/local/bin/moodle-cron-run.sh >> /var/log/cron/cron.log 2>&1
-# Don't remove the empty line at the end of this file. It is required to run the cron job
+15 3 * * * root /usr/sbin/logrotate -s /var/lib/logrotate/moodle-cron.status /etc/logrotate.d/moodle-cron >> /var/log/cron/logrotate.log 2>&1
